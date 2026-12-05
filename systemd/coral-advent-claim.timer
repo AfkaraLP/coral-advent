@@ -1,13 +1,10 @@
 [Unit]
-Description=Coral Advent claim runs (accounts already claimed today are skipped)
+Description=Coral Advent claim check (only accounts that are due connect; see lib/runner.js)
 
 [Timer]
-# The box needs 1 game played that day, so try a few times; times are Europe/Rome.
-OnCalendar=*-12-01..25 12:00 Europe/Rome
-OnCalendar=*-12-01..25 18:00 Europe/Rome
-OnCalendar=*-12-01..25 23:15 Europe/Rome
+# Every 5 min, 10:00-23:55 Rome time, Dec 1-25. A tick with nothing due exits without connecting.
+OnCalendar=*-12-01..25 10..23:00/5:00 Europe/Rome
 Persistent=false
-RandomizedDelaySec=5min
 
 [Install]
 WantedBy=timers.target

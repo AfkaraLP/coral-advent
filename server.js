@@ -58,7 +58,8 @@ app.delete('/api/accounts/:id', (req, res) => { store.remove(req.params.id); del
 
 app.post('/api/claim', (req, res) => {
   if (runner.isRunning()) return res.status(409).json({ error: 'a run is already in progress' })
-  runner.runAll({ ids: req.body?.ids })
+  const ids = req.body?.ids || store.load().filter(a => a.enabled).map(a => a.id)
+  runner.runAll({ ids })
   res.json({ started: true })
 })
 

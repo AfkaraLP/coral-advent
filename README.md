@@ -14,8 +14,8 @@ Needs Node 20+.
 npm install
 cp .env.example .env   # optional: Discord webhook, port, web password
 npm run web            # web UI on http://127.0.0.1:8787
-npm run claim          # one run for all enabled accounts not claimed today
-node cli.js <name>     # one run for specific accounts (ignores "already today")
+npm run claim          # claim for every enabled account that is due (see Retries)
+node cli.js <name>     # claim for specific accounts now, ignoring the retry plan
 ```
 
 In the web UI:
@@ -30,9 +30,26 @@ Data lives in `data/` (git-ignored, mode 700). `accounts.json` holds offline pas
 
 CoralMC runs v4Guard. A new account name (or IP) gets kicked once with a `v4g.to/…` browser check. When that happens the run records the status `verify` with the link, the web UI shows it under the account, and the Discord webhook (if set) posts it. A human opens the link and completes the check, then the next run gets in. Don't automate the check.
 
-## Scheduling
+## Retries and being online yourself
 
-Run `node cli.js` a few times a day in December; accounts that already claimed today are skipped. The schedule time is checked against Europe/Rome dates.
+CoralMC kicks the **older** session on a duplicate login. If the bot logs in while you play on that account, you get kicked ("You logged in from another location."), and the bot can't see beforehand that you're online: the server-list ping hides player names. What the bot does about it:
+
+- It logs in to an account at most until that day's box is claimed, then leaves it alone until the next day.
+- If you rejoin and the bot gets the "another location" kick, the account is marked `online` and retried later.
+- "Too many accounts are already connected from your IP!" (CoralMC's per-IP limit) is marked `busy` and retried.
+
+Retry plan per account, reset every day (Europe/Rome):
+
+| Result | Next try |
+| --- | --- |
+| `claimed`, `already` | tomorrow |
+| `online`, `busy`, network errors, timeouts | backoff 5, 10, 20, 40, then every 60 min |
+| `needs_game` | every 3 h, plus a last try at 23:15 |
+| `verify`, wrong password, other config errors | not automatically; fix it, then press Claim in the UI |
+
+`node cli.js` only connects accounts that are due, so run it often (every 5 minutes is fine; a tick with nothing due exits in well under a second). A lock file (`data/run.lock`) keeps the timer and the web UI from running at the same time.
+
+## Scheduling
 
 systemd user units are in `systemd/` (paths assume the repo is at `~/projects/coral-advent`, and nodejs comes from `nix shell nixpkgs#nodejs_22`; change `ExecStart` if Node is installed normally):
 
@@ -42,11 +59,10 @@ systemctl --user daemon-reload
 systemctl --user enable --now coral-advent-claim.timer coral-advent-web.service
 ```
 
-Or cron (server time = Rome time assumed):
+Or cron (server clock in Rome time assumed):
 
 ```cron
-0 12,18 1-25 12 *  cd ~/projects/coral-advent && node cli.js
-15 23   1-25 12 *  cd ~/projects/coral-advent && node cli.js
+*/5 10-23 1-25 12 *  cd ~/projects/coral-advent && node cli.js
 ```
 
 ## Environment
@@ -63,4 +79,4 @@ Or cron (server time = Rome time assumed):
 
 ## Result statuses
 
-`claimed`, `already`, `needs_game` (no game played today), `verify` (v4Guard check, see link), `error`.
+`claimed`, `already`, `needs_game` (no game played today), `online` (someone is playing on the account), `busy` (IP connection limit), `verify` (v4Guard check, see link), `error`.
