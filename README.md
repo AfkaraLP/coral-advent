@@ -30,20 +30,16 @@ Data lives in `data/` (git-ignored, mode 700). `accounts.json` holds offline pas
 
 CoralMC runs v4Guard. A new account name (or IP) gets kicked once with a `v4g.to/…` browser check. When that happens the run records the status `verify` with the link, the web UI shows it under the account, and the Discord webhook (if set) posts it. A human opens the link and completes the check, then the next run gets in. Don't automate the check.
 
-## Retries and being online yourself
+## Retries
 
-CoralMC kicks the **older** session on a duplicate login. If the bot logs in while you play on that account, you get kicked ("You logged in from another location."), and the bot can't see beforehand that you're online: the server-list ping hides player names. What the bot does about it:
-
-- It logs in to an account at most until that day's box is claimed, then leaves it alone until the next day.
-- If you rejoin and the bot gets the "another location" kick, the account is marked `online` and retried later.
-- "Too many accounts are already connected from your IP!" (CoralMC's per-IP limit) is marked `busy` and retried.
+CoralMC kicks the **older** session on a duplicate login, so if the bot logs in while you play on that account, you get kicked ("You logged in from another location."). Once a day's box is claimed the bot leaves the account alone until the next day.
 
 Retry plan per account, reset every day (Europe/Rome):
 
 | Result | Next try |
 | --- | --- |
 | `claimed`, `already` | tomorrow |
-| `online`, `busy`, network errors, timeouts | backoff 5, 10, 20, 40, then every 60 min |
+| failed mid-run: kicked, timeout, network error | backoff 5, 10, 20, 40, then every 60 min |
 | `needs_game` | every 3 h, plus a last try at 23:15 |
 | `verify`, wrong password, other config errors | not automatically; fix it, then press Claim in the UI |
 
@@ -79,4 +75,4 @@ Or cron (server clock in Rome time assumed):
 
 ## Result statuses
 
-`claimed`, `already`, `needs_game` (no game played today), `online` (someone is playing on the account), `busy` (IP connection limit), `verify` (v4Guard check, see link), `error`.
+`claimed`, `already`, `needs_game` (no game played today), `verify` (v4Guard check, see link), `error`.
