@@ -66,6 +66,7 @@ Or cron (server clock in Rome time assumed):
 | Variable | Default | |
 | --- | --- | --- |
 | `DISCORD_WEBHOOK_URL` | unset | Posts v4Guard links, claims and errors |
+| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | unset | Same messages through a Telegram bot, plus one "play a game" reminder a day |
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | Web UI bind address |
 | `WEB_PASSWORD` | unset | Basic auth for the web UI (any username) |
 | `CORAL_HOST` | `mc.coralmc.it` | |
