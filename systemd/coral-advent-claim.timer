@@ -1,0 +1,13 @@
+[Unit]
+Description=Coral Advent claim runs (accounts already claimed today are skipped)
+
+[Timer]
+# The box needs 1 game played that day, so try a few times; times are Europe/Rome.
+OnCalendar=*-12-01..25 12:00 Europe/Rome
+OnCalendar=*-12-01..25 18:00 Europe/Rome
+OnCalendar=*-12-01..25 23:15 Europe/Rome
+Persistent=false
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

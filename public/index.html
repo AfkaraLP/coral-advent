@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coral Advent</title>
+<style>
+  :root { --bg: #1d1f24; --card: #2a2d34; --line: #111216; --fg: #e8e6e1; --dim: #9a9890; --acc: #4fb3c8; --ok: #6cbf5a; --warn: #e0b03c; --bad: #e0604f; }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px }
+  h1 { font-size: 22px; margin: 0 0 4px }
+  p.sub { color: var(--dim); margin: 0 0 20px }
+  .card { background: var(--card); border: 2px solid var(--line); box-shadow: 4px 4px 0 var(--line); padding: 14px; margin-bottom: 16px }
+  button { background: var(--acc); color: #0d1a1d; border: 2px solid var(--line); box-shadow: 2px 2px 0 var(--line); padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer }
+  button:active { transform: translate(2px, 2px); box-shadow: none }
+  button.plain { background: #3a3e47; color: var(--fg) }
+  button.danger { background: var(--bad); color: #fff }
+  input { background: #17191d; color: var(--fg); border: 2px solid var(--line); padding: 6px 8px; font: inherit; min-width: 0 }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+  .acc-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center }
+  .name { font-weight: 700; font-size: 17px }
+  .tag { font-size: 12px; padding: 1px 6px; border: 2px solid var(--line); background: #3a3e47; margin-left: 6px }
+  .st-claimed, .st-already { color: var(--ok) } .st-needs_game, .st-verify, .st-running { color: var(--warn) } .st-error { color: var(--bad) }
+  .status { margin: 8px 0 0; color: var(--dim) } .status b { font-weight: 600 }
+  details { margin-top: 8px } summary { cursor: pointer; color: var(--dim) }
+  pre { background: #17191d; border: 2px solid var(--line); padding: 8px; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-word; margin: 6px 0 0 }
+  .code { font: 700 22px monospace; letter-spacing: 2px; color: var(--acc) }
+  a { color: var(--acc) }
+  #err { color: var(--bad); min-height: 1.4em }
+</style>
+</head>
+<body>
+<main>
+  <div class="acc-head">
+    <div><h1>Coral Advent</h1><p class="sub">Logs each account into CoralMC, runs /avvento and claims today's box.</p></div>
+    <button id="claimAll">Claim now (all enabled)</button>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <b>Add Microsoft account</b>
+      <button id="addMs">Log in with Microsoft</button>
+    </div>
+    <form class="row" id="addOff">
+      <b>Add offline account</b>
+      <input name="username" placeholder="username" required>
+      <input name="password" placeholder="password for /login" type="password" required>
+      <button>Add</button>
+    </form>
+    <div id="err"></div>
+  </div>
+
+  <div id="list"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const open = new Set()
+async function api (method, url, body) {
+  const r = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || r.statusText)
+  return j
+}
+const err = e => { $('#err').textContent = e ? e.message || e : '' }
+const when = t => t ? new Date(t).toLocaleString() : 'never'
+
+function card (a) {
+  const r = a.lastResult
+  let login = ''
+  if (a.login?.state === 'code') login = `<p>Go to <a href="${esc(a.login.url)}" target="_blank" rel="noopener">${esc(a.login.url)}</a> and enter <span class="code">${esc(a.login.code)}</span></p>`
+  else if (a.login?.state === 'starting') login = '<p>Getting login code…</p>'
+  else if (a.login?.state === 'error') login = `<p class="st-error">Login failed: ${esc(a.login.error)}</p>`
+  return `<div class="card">
+    <div class="acc-head">
+      <div><span class="name">${esc(a.name)}</span><span class="tag">${a.type}</span>${a.enabled ? '' : '<span class="tag">disabled</span>'}</div>
+      <div class="row">
+        <button class="plain" data-act="claim" data-id="${a.id}">Claim</button>
+        <button class="plain" data-act="toggle" data-id="${a.id}" data-en="${a.enabled}">${a.enabled ? 'Disable' : 'Enable'}</button>
+        <button class="danger" data-act="del" data-id="${a.id}">Remove</button>
+      </div>
+    </div>
+    ${login}
+    <p class="status">Last result: ${r ? `<b class="st-${esc(r.status)}">${esc(r.status)}</b> ${esc(r.message)} ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">open v4Guard check</a>` : ''} <span>(${when(r.at)})</span>` : 'none'}
+      · last claimed: ${when(a.lastClaim)}</p>
+    ${a.logs.length ? `<details data-id="${a.id}" ${open.has(a.id) ? 'open' : ''}><summary>Log</summary><pre>${esc(a.logs.join('\n'))}</pre></details>` : ''}
+  </div>`
+}
+
+async function refresh () {
+  try {
+    const { accounts, running } = await api('GET', '/api/accounts')
+    $('#list').innerHTML = accounts.length ? accounts.map(card).join('') : '<p class="sub">No accounts yet.</p>'
+    $('#claimAll').disabled = running
+    $('#claimAll').textContent = running ? 'Running…' : 'Claim now (all enabled)'
+  } catch (e) { err(e) }
+}
+
+$('#list').addEventListener('toggle', e => { const d = e.target; if (d.tagName === 'DETAILS') d.open ? open.add(d.dataset.id) : open.delete(d.dataset.id) }, true)
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return
+  const id = b.dataset.id; err()
+  try {
+    if (b.dataset.act === 'claim') { await api('POST', '/api/claim', { ids: [id] }); open.add(id) }
+    if (b.dataset.act === 'toggle') await api('PATCH', '/api/accounts/' + id, { enabled: b.dataset.en !== 'true' })
+    if (b.dataset.act === 'del' && confirm('Remove this account?')) await api('DELETE', '/api/accounts/' + id)
+  } catch (e) { err(e) }
+  refresh()
+})
+$('#addOff').addEventListener('submit', async e => {
+  e.preventDefault(); err()
+  const f = new FormData(e.target)
+  try { await api('POST', '/api/accounts', Object.fromEntries(f)); e.target.reset() } catch (e) { err(e) }
+  refresh()
+})
+$('#addMs').onclick = async () => { err(); try { await api('POST', '/api/accounts/microsoft') } catch (e) { err(e) } refresh() }
+$('#claimAll').onclick = async () => { err(); try { await api('POST', '/api/claim') } catch (e) { err(e) } refresh() }
+refresh(); setInterval(refresh, 2000)
+</script>
+</body>
+</html>
