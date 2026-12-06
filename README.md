@@ -4,9 +4,9 @@ Claims the daily BedWars advent calendar box on CoralMC (`mc.coralmc.it`) for se
 
 Each run, per account: log in, `/register` or `/login` for offline accounts, open the "Choose game mode" compass and pick BedWars, run `/avvento`, click today's box, quit. It takes about 20 seconds. The bot never walks or clicks NPCs.
 
-The server only hands out the box if that account **played one BedWars game that day**. By default the bot doesn't play for you: on days you played, a later run claims it, and otherwise it records `needs_game`.
+The server only hands out the box if that account **played one BedWars game that day**. When it has not, the run joins a solo game with `/play solo`, waits for it to start, leaves with `/leave` and records `played`. The game only counts once it is over, so the run then polls CoralMC's public match history (`/api/v1/stats/bedwars/<name>/matches`) every 20 seconds and claims the box as soon as that game shows up as finished. If the match history cannot be read (Cloudflare block, outage), it tries the claim 10 minutes after leaving and then every 10 minutes. The bot joins at most one game a day per account; if that did not get the box, it records `needs_game`. Commands are sent at least 4 seconds apart.
 
-With `CORAL_PLAY` set (for example `/play solo`), a run that gets `needs_game` joins a game with that command, waits for it to start, leaves with `/leave` and records `played`. The game only counts once it is over, so the run then polls CoralMC's public match history (`/api/v1/stats/bedwars/<name>/matches`) every 20 seconds and claims the box as soon as that game shows up as finished. If the match history cannot be read (Cloudflare block, outage), it tries the claim 10 minutes after leaving and then every 10 minutes. This happens at most once a day per account. `CORAL_DISGUISE` (for example `/disg`, needs a rank that has it) is sent in the BedWars lobby before anything else, and with it set the bot only joins a game once the disguise is confirmed. Commands are sent at least 4 seconds apart.
+Some ranks can hide their name: with `CORAL_DISGUISE` set (for example `/disg`), that command is sent in the BedWars lobby before anything else. Accounts that don't have it carry on under their own name.
 
 ## Setup
 
@@ -75,9 +75,7 @@ Or cron (server clock in Rome time assumed):
 | `CORAL_HOST` | `mc.coralmc.it` | |
 | `CORAL_VERSION` | `1.20.4` | Protocol version the bot speaks (the server accepts 1.7–26.x) |
 | `CORAL_CMD` | `/avvento` | Calendar command (only works in the BedWars lobby) |
-| `CORAL_DISGUISE` | unset | Command sent first in the BedWars lobby, e.g. `/disg` |
-| `CORAL_PLAY` | unset | Command that joins a game when the box needs one, e.g. `/play solo` |
-| `CORAL_LEAVE` | `/leave` | Command that leaves the game once it started |
+| `CORAL_DISGUISE` | unset | Command sent first in the BedWars lobby, e.g. `/disg`; ignored by accounts that lack it |
 | `CORAL_API` | `https://www.coralmc.it/api/v1` | Stats API used to see when that game is over |
 | `CORAL_DATA` | `./data` | |
 
