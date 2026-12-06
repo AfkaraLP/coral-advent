@@ -7,4 +7,4 @@ Type=oneshot
 WorkingDirectory=%h/projects/coral-advent
 EnvironmentFile=-%h/projects/coral-advent/.env
 ExecStart=/run/current-system/sw/bin/nix shell nixpkgs#nodejs_22 -c node cli.js
-TimeoutStartSec=15min
+TimeoutStartSec=30min

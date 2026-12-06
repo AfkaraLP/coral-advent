@@ -6,7 +6,7 @@ Each run, per account: log in, `/register` or `/login` for offline accounts, ope
 
 The server only hands out the box if that account **played one BedWars game that day**. By default the bot doesn't play for you: on days you played, a later run claims it, and otherwise it records `needs_game`.
 
-With `CORAL_PLAY` set (for example `/play solo`), a run that gets `needs_game` joins a game with that command, waits for it to start, leaves with `/leave` and records `played`. The game counts once it is over, so the box is claimed by a later run, about 10 minutes after. This happens at most once a day per account. `CORAL_DISGUISE` (for example `/disg`, needs a rank that has it) is sent in the BedWars lobby before anything else, and with it set the bot only joins a game once the disguise is confirmed. Commands are sent at least 4 seconds apart.
+With `CORAL_PLAY` set (for example `/play solo`), a run that gets `needs_game` joins a game with that command, waits for it to start, leaves with `/leave` and records `played`. The game only counts once it is over, so the run then polls CoralMC's public match history (`/api/v1/stats/bedwars/<name>/matches`) every 20 seconds and claims the box as soon as that game shows up as finished. If the match history cannot be read (Cloudflare block, outage), it tries the claim 10 minutes after leaving and then every 10 minutes. This happens at most once a day per account. `CORAL_DISGUISE` (for example `/disg`, needs a rank that has it) is sent in the BedWars lobby before anything else, and with it set the bot only joins a game once the disguise is confirmed. Commands are sent at least 4 seconds apart.
 
 ## Setup
 
@@ -43,7 +43,7 @@ Retry plan per account, reset every day (Europe/Rome):
 | `claimed`, `already` | tomorrow |
 | failed mid-run: kicked, timeout, network error | backoff 5, 10, 20, 40, then every 60 min |
 | `needs_game` | every 3 h, plus a last try at 23:15 |
-| `played` | every 10 min for 90 min, then as `needs_game` |
+| `played` | when the match history shows the game as finished (checked each tick for an hour if the run itself timed out waiting) |
 | `verify`, wrong password, other config errors | not automatically; fix it, then press Claim in the UI |
 
 `node cli.js` only connects accounts that are due, so run it often (every 5 minutes is fine; a tick with nothing due exits in well under a second). A lock file (`data/run.lock`) keeps the timer and the web UI from running at the same time.
@@ -78,6 +78,7 @@ Or cron (server clock in Rome time assumed):
 | `CORAL_DISGUISE` | unset | Command sent first in the BedWars lobby, e.g. `/disg` |
 | `CORAL_PLAY` | unset | Command that joins a game when the box needs one, e.g. `/play solo` |
 | `CORAL_LEAVE` | `/leave` | Command that leaves the game once it started |
+| `CORAL_API` | `https://www.coralmc.it/api/v1` | Stats API used to see when that game is over |
 | `CORAL_DATA` | `./data` | |
 
 ## Result statuses
