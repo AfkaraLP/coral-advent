@@ -4,7 +4,7 @@ Claims the daily BedWars advent calendar box on CoralMC (`mc.coralmc.it`) for se
 
 Each run, per account: log in, `/register` or `/login` for offline accounts, open the "Choose game mode" compass and pick BedWars, run `/avvento`, click today's box, quit. It takes about 20 seconds. The bot never walks or clicks NPCs.
 
-The server only hands out the box if that account **played one BedWars game that day**. When it has not, the run joins a solo game with `/play solo`, waits for it to start, leaves with `/leave` and records `played`. The game only counts once it is over, so the run then polls CoralMC's public match history (`/api/v1/stats/bedwars/<name>/matches`) every 20 seconds and claims the box as soon as that game shows up as finished. If the match history cannot be read (Cloudflare block, outage), it tries the claim 10 minutes after leaving and then every 10 minutes. The bot joins at most one game a day per account; if that did not get the box, it records `needs_game`. Commands are sent at least 4 seconds apart.
+The server only hands out the box if that account **played one BedWars game that day**. When it has not, the run joins a solo game with `/play solo`, waits up to 10 minutes for it to start (longer while a start countdown is running), leaves with `/leave` and records `played`. If no game starts, it leaves the queue and the run is retried like any other failed run. The game only counts once it is over, so the run then polls CoralMC's public match history (`/api/v1/stats/bedwars/<name>/matches`) every 20 seconds and claims the box as soon as that game shows up as finished. If the match history cannot be read (Cloudflare block, outage), it tries the claim 10 minutes after leaving and then every 10 minutes. The bot joins at most one game a day per account; if that did not get the box, it records `needs_game`. Commands are sent at least 4 seconds apart.
 
 Some ranks can hide their name: with `CORAL_DISGUISE` set (for example `/disg`), that command is sent in the BedWars lobby before anything else. Accounts that don't have it carry on under their own name.
 
@@ -41,7 +41,7 @@ Retry plan per account, reset every day (Europe/Rome):
 | Result | Next try |
 | --- | --- |
 | `claimed`, `already` | tomorrow |
-| failed mid-run: kicked, timeout, network error | backoff 5, 10, 20, 40, then every 60 min |
+| failed mid-run: kicked, timeout, network error, no game started | backoff 5, 10, 20, 40, then every 60 min |
 | `needs_game` | every 3 h, plus a last try at 23:15 |
 | `played` | when the match history shows the game as finished (checked each tick for an hour if the run itself timed out waiting) |
 | `verify`, wrong password, other config errors | not automatically; fix it, then press Claim in the UI |
